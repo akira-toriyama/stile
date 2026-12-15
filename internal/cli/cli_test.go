@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -39,6 +40,24 @@ func TestExecute_ExitCodes(t *testing.T) {
 			checkStream(t, "stdout", stdout.String(), c.wantStdout)
 			checkStream(t, "stderr", stderr.String(), c.wantStderr)
 		})
+	}
+}
+
+// --help is the one place the exit-code contract is written down (the README
+// points to it), so every code must appear there beside its meaning.
+func TestExecute_HelpDocumentsExitCodes(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if got := execute([]string{"--help"}, &stdout, &stderr); got != codeOK {
+		t.Fatalf("exit code = %d, want %d (stderr: %q)", got, codeOK, stderr.String())
+	}
+	for _, want := range []string{
+		fmt.Sprintf("  %d  ok\n", codeOK),
+		fmt.Sprintf("  %d  usage or validation error\n", codeUsage),
+		fmt.Sprintf("  %d  internal or I/O error\n", codeInternal),
+	} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("--help does not document %q:\n%s", want, stdout.String())
+		}
 	}
 }
 

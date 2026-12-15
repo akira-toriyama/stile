@@ -24,17 +24,25 @@ board through a custom connector. What it does today and what is planned:
 - `internal/cli` — the command-line adapter: arguments, streams, exit-code
   contract. The standard library's `flag` parses; there is no CLI framework.
 - `internal/version` — build identity (ldflags-injected, VCS fallback).
+- `build.sh` — the checkout build into `bin/stile`, version stamped from git.
+  There is no `install.sh`: the resident server comes from a GitHub release.
+- `flake.nix` — `nix run` from source (reports `dev`) and the dev shell.
+  `vendorHash` is `null` while the module has no dependencies.
 
 Layer contracts are canonical in each package's head doc comment.
 
 ## Conventions
 
 - **Verify with `sh scripts/check.sh`** (module hygiene / build / vet / gofmt /
-  `test -race` / lint / smoke). Green here ⇒ green CI.
+  `test -race` / lint / docs guard / smoke). Green here ⇒ green CI. The smoke
+  assertions live in `scripts/smoke.sh` and the README guard in
+  `scripts/check-docs.sh`; `check.sh` and `build.yml` both call them, so add a
+  check there, never to one caller.
 - House style follows the go-dev skill: thin main + `internal/`, typed exit
   codes, stdlib-only tests (no testify, no `t.Parallel()`).
-- **Exit codes:** `0` ok · `2` usage/validation · `3` internal/IO. Errors go to
-  **stderr** only; stdout stays pure data.
+- **Exit codes** are constants in `internal/cli`, and `stile --help` prints
+  them (the help text is built from the constants). Errors go to **stderr**
+  only; stdout stays pure data.
 - **A new dependency needs a reason in the pull request.** The module has
   none today.
 - **Commits:** gitmoji-driven. Do not recite the format — open
@@ -45,6 +53,8 @@ Layer contracts are canonical in each package's head doc comment.
 - **Docs:** English-only and code-first — follow the fleet
   [doc-consistency policy](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md)
   (no stored translations; truth lives in the code/CLI, docs point to it).
+  The README names no release version and runs `stile` only with the commands
+  and flags `stile --help` names; `scripts/check-docs.sh` holds both.
 - **Third-party GitHub Actions are pinned to a commit SHA** with a `# vX`
   comment (Dependabot bumps them).
 
