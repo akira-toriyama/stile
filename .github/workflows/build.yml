@@ -1,0 +1,65 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: this workflow only reads the repo.
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Shared Go CI core (build / vet / race-test / module-hygiene / golangci-lint v2),
+  # SHA-pinned once in the hub. go.mod carries a `toolchain` line, so GOTOOLCHAIN
+  # stays unset: setup-go reads go.mod and pins that toolchain.
+  ci:
+    uses: akira-toriyama/.github/.github/workflows/go-ci.yml@v2
+    with:
+      go-version-file: go.mod
+
+  # Do the tests this pull request adds actually bite? The gate runs them against
+  # the source BEFORE the pull request and fails the ones that all still pass — a
+  # test that would have been green without its own fix is not evidence of that fix.
+  # Stands down on its own when there is nothing to prove.
+  # Rationale + the two opt-outs: akira-toriyama/.github/blob/main/docs/go-bite.md
+  bite:
+    uses: akira-toriyama/.github/.github/workflows/go-bite.yml@v2
+    with:
+      go-version-file: go.mod
+
+  # The shipped binary's own surface: it starts, reports its version, and maps a
+  # usage error to exit 2.
+  extras:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: smoke test
+        run: |
+          go build -o /tmp/stile ./cmd/stile
+          /tmp/stile version
+          /tmp/stile version --json
+          /tmp/stile --version
+          /tmp/stile --help >/dev/null
+          rc=0
+          /tmp/stile no-such-command >/dev/null 2>&1 || rc=$?
+          if [ "$rc" -ne 2 ]; then
+            echo "expected exit 2 for an unknown command, got $rc" >&2
+            exit 1
+          fi
