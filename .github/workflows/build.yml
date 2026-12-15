@@ -67,3 +67,31 @@ jobs:
       # The checks themselves live in scripts/smoke.sh, shared with check.sh.
       - name: smoke test
         run: sh scripts/smoke.sh bin/stile
+
+  # The release pipeline runs only on a tag, so a defect in .goreleaser.yaml
+  # would otherwise surface after the tag is pushed. This runs the same config
+  # as a snapshot on every pull request, with release.yml's toolchain setup,
+  # and asserts the artifacts with the script release.yml runs.
+  release-dryrun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # GoReleaser derives the snapshot version from git history
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # Mirror release.yml (cache: false there — zizmor cache-poisoning):
+          # this job exercises the real release pipeline.
+          cache: false
+
+      - name: GoReleaser (snapshot — build, no publish)
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: "~> 2"
+          args: release --snapshot --clean --skip=publish,announce
+
+      - name: assert the artifacts match what release.yml attests
+        run: sh scripts/check-release-artifacts.sh dist
