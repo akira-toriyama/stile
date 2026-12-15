@@ -16,11 +16,13 @@ concurrency:
 jobs:
   # Shared Go CI core (build / vet / race-test / module-hygiene / golangci-lint v2),
   # SHA-pinned once in the hub. go.mod carries a `toolchain` line, so GOTOOLCHAIN
-  # stays unset: setup-go reads go.mod and pins that toolchain.
+  # stays unset: setup-go reads go.mod and pins that toolchain. coverage prints
+  # the func summary (informational; no threshold).
   ci:
     uses: akira-toriyama/.github/.github/workflows/go-ci.yml@v2
     with:
       go-version-file: go.mod
+      coverage: true
 
   # Do the tests this pull request adds actually bite? The gate runs them against
   # the source BEFORE the pull request and fails the ones that all still pass — a
@@ -32,8 +34,9 @@ jobs:
     with:
       go-version-file: go.mod
 
-  # The shipped binary's own surface: it starts, reports its version, and maps a
-  # usage error to exit 2.
+  # The shipped binary's own surface. The docs guard is OS-independent (Linux leg
+  # only); the smoke runs on both legs, because the binary that ships runs on
+  # darwin and the core test job runs unit tests, not the built binary.
   extras:
     strategy:
       fail-fast: false
@@ -50,16 +53,17 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      # build.sh is the checkout build (version stamped from git); building
+      # through it here keeps it working on both OSes.
+      - name: build
+        run: sh build.sh
+
+      # README hygiene: version-agnostic, and every stile invocation it teaches
+      # is one that --help names.
+      - name: docs guard
+        if: runner.os == 'Linux'
+        run: sh scripts/check-docs.sh bin/stile
+
+      # The checks themselves live in scripts/smoke.sh, shared with check.sh.
       - name: smoke test
-        run: |
-          go build -o /tmp/stile ./cmd/stile
-          /tmp/stile version
-          /tmp/stile version --json
-          /tmp/stile --version
-          /tmp/stile --help >/dev/null
-          rc=0
-          /tmp/stile no-such-command >/dev/null 2>&1 || rc=$?
-          if [ "$rc" -ne 2 ]; then
-            echo "expected exit 2 for an unknown command, got $rc" >&2
-            exit 1
-          fi
+        run: sh scripts/smoke.sh bin/stile

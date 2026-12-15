@@ -1,8 +1,9 @@
 #!/bin/sh
 # check.sh — the full local verification, runnable by you or by Claude Code with
 # no TTY. Mirrors what .github/workflows/build.yml enforces in CI (the hub go-ci
-# reusable: module hygiene / build / vet / race-test / lint), so a green run here
-# means a green CI. Like CI (setup-go with go-version-file: go.mod), it leaves
+# reusable: module hygiene / build / vet / race-test with coverage / lint; the
+# extras job: docs guard / smoke; govulncheck.yml), so a green run here means a
+# green CI. Like CI (setup-go with go-version-file: go.mod), it leaves
 # GOTOOLCHAIN unset so go honors go.mod's `toolchain` line.
 #
 # Deliberate deltas from CI, named so "mirror" stays honest:
@@ -32,8 +33,9 @@ if [ -n "$fmt_out" ]; then
 	exit 1
 fi
 
-echo "→ go test -race"
-go test -race ./...
+echo "→ go test -race (+ coverage)"
+go test -race -covermode=atomic -coverprofile=coverage.out ./...
+go tool cover -func=coverage.out | tail -1
 
 if command -v golangci-lint >/dev/null 2>&1; then
 	# The list is the hub go-ci.yml LINT_FLOOR, byte for byte. A bare
@@ -44,9 +46,16 @@ else
 	echo "→ golangci-lint (skipped — not installed; CI runs it)"
 fi
 
-echo "→ build binary for live checks"
-go build -o bin/stile ./cmd/stile
+# build.sh is the checkout build (version, commit and date stamped from git), so
+# building through it here is what keeps it working.
+echo "→ build binary for live checks (sh build.sh)"
+sh build.sh
 BIN="$(pwd)/bin/stile"
+head="$(git rev-parse --short=12 HEAD)"
+if ! "$BIN" version | grep -q "($head"; then
+	echo "build.sh: 'stile version' does not name HEAD ($head): $("$BIN" version)" >&2
+	exit 1
+fi
 
 if command -v govulncheck >/dev/null 2>&1; then
 	# CI's go-vuln reusable scans both the source and the compiled binary.
@@ -58,19 +67,9 @@ else
 	echo "→ govulncheck (skipped — not installed; CI runs it)"
 fi
 
-echo "→ smoke: version / --version / --help / usage errors"
-"$BIN" version >/dev/null
-"$BIN" version --json >/dev/null
-"$BIN" --version >/dev/null
-"$BIN" --help >/dev/null
-# No command and an unknown command must exit 2 (usage), not crash.
-for args in "" "no-such-command"; do
-	rc=0
-	# shellcheck disable=SC2086 # the empty case must pass no argument at all
-	"$BIN" $args >/dev/null 2>&1 || rc=$?
-	if [ "$rc" -ne 2 ]; then
-		echo "  expected exit 2 for 'stile $args', got $rc" >&2
-		exit 1
-	fi
-done
+echo "→ docs guard (README version-agnostic, its stile invocations ⇄ --help)"
+sh scripts/check-docs.sh "$BIN"
+
+# The checks themselves live in scripts/smoke.sh, shared with build.yml.
+sh scripts/smoke.sh "$BIN"
 echo "✓ all checks passed"
