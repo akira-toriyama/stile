@@ -28,6 +28,10 @@ board through a custom connector. What it does today and what is planned:
   There is no `install.sh`: the resident server comes from a GitHub release.
 - `flake.nix` — `nix run` from source (reports `dev`) and the dev shell.
   `vendorHash` is `null` while the module has no dependencies.
+- `.goreleaser.yaml` + `.github/workflows/release.yml` — the release: a `v*`
+  tag push builds the archives and `checksums.txt` and attests their
+  provenance. `scripts/check-release-artifacts.sh` asserts the result, both
+  there and in build.yml's `release-dryrun` snapshot on every pull request.
 
 Layer contracts are canonical in each package's head doc comment.
 
@@ -43,6 +47,9 @@ Layer contracts are canonical in each package's head doc comment.
 - **Exit codes** are constants in `internal/cli`, and `stile --help` prints
   them (the help text is built from the constants). Errors go to **stderr**
   only; stdout stays pure data.
+- **Releases** are cut by pushing the tag `glyph bump --since-tag` prints;
+  `release.yml` does the rest, and the release is public the moment the tag
+  lands.
 - **A new dependency needs a reason in the pull request.** The module has
   none today.
 - **Commits:** gitmoji-driven. Do not recite the format — open
