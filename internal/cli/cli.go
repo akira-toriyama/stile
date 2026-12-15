@@ -18,15 +18,16 @@ import (
 	"github.com/akira-toriyama/stile/internal/version"
 )
 
-// stile's exit-code contract (documented in README): 0 ok / 2 usage or
-// validation / 3 internal or I/O.
+// stile's exit-code contract. `stile --help` prints it: usage is built from
+// these constants, so the help text cannot drift from the codes, and the README
+// points to --help rather than keeping a copy.
 const (
 	codeOK       = 0
 	codeUsage    = 2
 	codeInternal = 3
 )
 
-const usage = `stile is an MCP server for furrow.
+var usage = fmt.Sprintf(`stile is an MCP server for furrow.
 
 Usage:
   stile <command> [flags]
@@ -38,7 +39,14 @@ Commands:
 Flags:
   -h, --help      Print this help
   -v, --version   Print the build identity on one line
-`
+
+Exit codes:
+  %d  ok
+  %d  usage or validation error
+  %d  internal or I/O error
+
+Errors go to stderr; stdout carries only the payload.
+`, codeOK, codeUsage, codeInternal)
 
 // exitError couples an error with the exit code stile should return for it.
 type exitError struct {
