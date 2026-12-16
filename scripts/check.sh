@@ -2,9 +2,9 @@
 # check.sh — the full local verification, runnable by you or by Claude Code with
 # no TTY. Mirrors what .github/workflows/build.yml enforces in CI (the hub go-ci
 # reusable: module hygiene / build / vet / race-test with coverage / lint; the
-# extras job: docs guard / smoke; govulncheck.yml), so a green run here means a
-# green CI. Like CI (setup-go with go-version-file: go.mod), it leaves
-# GOTOOLCHAIN unset so go honors go.mod's `toolchain` line.
+# extras job: docs guard / smoke; the release-dryrun job; govulncheck.yml), so a
+# green run here means a green CI. Like CI (setup-go with go-version-file:
+# go.mod), it leaves GOTOOLCHAIN unset so go honors go.mod's `toolchain` line.
 #
 # Deliberate deltas from CI, named so "mirror" stays honest:
 #   + gofmt guard        (CI has no format step; false-red only, cheap)
@@ -65,6 +65,23 @@ if command -v govulncheck >/dev/null 2>&1; then
 	govulncheck -mode binary "$BIN"
 else
 	echo "→ govulncheck (skipped — not installed; CI runs it)"
+fi
+
+# The release pipeline runs only on a tag, so a defect in .goreleaser.yaml would
+# otherwise surface after the tag is pushed. build.yml's release-dryrun job runs
+# this on every pull request; this is its local mirror.
+if command -v goreleaser >/dev/null 2>&1; then
+	echo "→ release dry run (goreleaser snapshot + artifact assertions)"
+	log="$(mktemp)"
+	if ! goreleaser release --snapshot --clean --skip=publish,announce >"$log" 2>&1; then
+		cat "$log" >&2
+		rm -f "$log"
+		exit 1
+	fi
+	rm -f "$log"
+	sh scripts/check-release-artifacts.sh dist
+else
+	echo "→ release dry run (skipped — goreleaser not installed; CI runs it)"
 fi
 
 echo "→ docs guard (README version-agnostic, its stile invocations ⇄ --help)"

@@ -1,0 +1,43 @@
+# GoReleaser v2. Pushing a v* tag runs it from .github/workflows/release.yml;
+# build.yml runs the same config as a snapshot on every pull request.
+#
+# What a release carries: four tar.gz archives (linux and darwin, amd64 and
+# arm64), checksums.txt, and a build-provenance attestation over both. The
+# resident server is installed from these archives, pinned by version and
+# hash, so there is no Homebrew cask and no `go mod tidy` hook (CI already
+# fails an untidy module; a release builds the tagged tree as it is). No SBOM
+# while the module has no dependencies: it would list the standard library
+# only.
+version: 2
+
+builds:
+  - id: stile
+    main: ./cmd/stile
+    binary: stile
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    # Reproducible per tag: the stamped date is the commit's date (not the
+    # wall-clock build time) and the binary's mod time is the commit timestamp,
+    # so rebuilding the same tag yields byte-identical archives. -trimpath
+    # strips the build machine's paths.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    ldflags:
+      - -s -w
+      - -X github.com/akira-toriyama/stile/internal/version.Version={{ .Version }}
+      - -X github.com/akira-toriyama/stile/internal/version.Commit={{ .FullCommit }}
+      - -X github.com/akira-toriyama/stile/internal/version.Date={{ .CommitDate }}
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+release:
+  # A published release on tag push, not a draft: the tag is the cut. A tag
+  # with a pre-release suffix (v0.2.0-rc.1) is marked as a pre-release.
+  draft: false
+  prerelease: auto

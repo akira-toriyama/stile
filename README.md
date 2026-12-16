@@ -14,6 +14,27 @@ closed.
 **Status: a skeleton.** The binary reports its build identity and nothing
 else; there is no MCP endpoint yet.
 
+## Install
+
+Every [release](https://github.com/akira-toriyama/stile/releases) carries
+archives for Linux and macOS (amd64 and arm64), `checksums.txt`, and a build
+provenance attestation that ties each archive to the workflow run that built
+it. stile runs as a resident server installed from one of those archives,
+pinned by version and hash, so there is no Homebrew cask and no install script.
+
+```sh
+# one release's archive for this machine, and its checksums
+gh release download <tag> --repo akira-toriyama/stile \
+  --pattern 'stile_*_darwin_arm64.tar.gz' --pattern checksums.txt
+
+# the hash, then the provenance: built by this repository's release workflow
+shasum -a 256 --ignore-missing -c checksums.txt
+gh attestation verify stile_*_darwin_arm64.tar.gz --repo akira-toriyama/stile
+
+tar -xzf stile_*_darwin_arm64.tar.gz stile
+./stile version
+```
+
 ## Quickstart
 
 ```sh
@@ -62,7 +83,7 @@ private.
 sh scripts/check.sh                      # build / vet / test -race / lint / docs guard / smoke
 git config core.hooksPath scripts/hooks  # once per clone: commit-msg runs `glyph lint --stdin`
 glyph lint --range origin/main..HEAD     # before pushing: the check CI runs
-nix develop                              # optional: go, golangci-lint, govulncheck
+nix develop                              # optional: go, golangci-lint, govulncheck, goreleaser
 ```
 
 Commits follow the fleet [commit convention](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md);

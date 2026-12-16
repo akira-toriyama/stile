@@ -57,7 +57,7 @@
           # `toolchain` (the one CI builds with) only when that is newer; a
           # newer nixpkgs go builds as itself. scripts/check.sh is the mirror
           # of CI either way.
-          packages = [ pkgs.go pkgs.golangci-lint pkgs.govulncheck ];
+          packages = [ pkgs.go pkgs.golangci-lint pkgs.govulncheck pkgs.goreleaser ];
         };
       });
 }
