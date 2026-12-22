@@ -25,8 +25,8 @@ stile は MCP server（Go）で、Claude の project の chat が、custom conne
   `null` である。
 - `.goreleaser.yaml` + `.github/workflows/release.yml` — release。`v*` の tag の push が、archive と
   `checksums.txt` を build し、その provenance を attest する。その結果は `scripts/check-release-artifacts.sh` が
-  検査する。検査するのは、そこと、すべての pull request で動く build.yml の `release-dryrun` の snapshot の両方で
-  ある。
+  検査する。この検査は、release.yml と、すべての pull request で動く build.yml の `release-dryrun` の snapshot の
+  両方にある。
 
 層の契約の正本は、各 package の先頭の doc comment。
 
